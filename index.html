@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BBL Cargo Tracking</title>
+  <!-- Tailwind CSS CDN for styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- React and ReactDOM CDNs -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <!-- Babel Standalone for JSX compilation in the browser -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <!-- Supabase CDN. This is the key to making the library available globally. -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    /* Custom font-family for a professional look */
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap');
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+  </style>
+</head>
+<body class="bg-gray-900 text-gray-200">
+
+<div id="root"></div>
+
+<script type="text/babel">
+  // All the React components and logic are contained within this script tag.
+  // We use window.supabase to access the library provided by the CDN.
+
+  const { useState, useEffect } = React;
+  const { createClient } = window.supabase;
+
+  // IMPORTANT: Replace these with your actual Supabase project URL and anon key.
+  // The 'anon' key is public and safe to use in a browser.
+  const supabaseUrl = 'https://nilvkhqhfzpfopsxlfjp.supabase.co';
+  const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5pbHZraHFoZnpwZm9wc3hsZmpwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTU2ODY2NjMsImV4cCI6MjA3MTI2MjY2M30.ghwhlgWtaE-eanUQVZukdwupqxTYr-SkOO7Bjq0Ap6Y';
+
+  let supabase = null;
+  
+  // Main App component for the standalone tracking page
+  function App() {
+    const [setupError, setSetupError] = useState('');
+
+    useEffect(() => {
+      // Check for placeholders before initializing Supabase to prevent errors
+      if (supabaseUrl === 'YOUR_SUPABASE_URL_HERE' || supabaseAnonKey === 'YOUR_SUPABASE_ANON_KEY_HERE') {
+        setSetupError('Please update the Supabase URL and anon key in the code.');
+        return;
+      }
+      
+      // Initialize Supabase client
+      supabase = createClient(supabaseUrl, supabaseAnonKey);
+    }, []);
+
+    // Display a clear error message if the credentials are not updated
+    if (setupError) {
+      return (
+        <div className="flex flex-col items-center justify-center min-h-screen bg-gray-900 p-4">
+          <div className="bg-red-500 text-white font-bold p-4 rounded-lg shadow-lg text-center">
+            {setupError}
+          </div>
+        </div>
+      );
+    }
+    
+    // Render the main Customer Tracking component
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen bg-gray-900 font-sans p-4">
+        <div className="w-full max-w-4xl bg-gray-800 shadow-xl rounded-3xl p-6 md:p-8 border border-gray-700">
+          <CustomerTracking />
+        </div>
+      </div>
+    );
+  }
+
+  // Customer Tracking Component: Allows customers to track their shipments by tracking number.
+  const CustomerTracking = () => {
+    const [trackingNumber, setTrackingNumber] = useState('');
+    const [shipmentDetails, setShipmentDetails] = useState(null);
+    const [loading, setLoading] = useState(false);
+    const [message, setMessage] = useState('');
+
+    const handleTrackShipment = async (e) => {
+      e.preventDefault();
+      if (!trackingNumber) {
+        setMessage('Please enter a tracking number.');
+        return;
+      }
+      setLoading(true);
+      setMessage('');
+      setShipmentDetails(null);
+
+      try {
+        // Fetch the shipment that matches the entered tracking number
+        const { data, error } = await supabase
+          .from('shipments')
+          .select('*')
+          .eq('tracking_number', trackingNumber); // Use .eq() to filter by tracking number
+
+        if (error) throw error;
+
+        if (data && data.length > 0) {
+          setShipmentDetails(data[0]);
+          setMessage('');
+        } else {
+          setMessage('Tracking number not found.');
+        }
+      } catch (error) {
+        console.error("Error tracking shipment:", error);
+        setMessage('An error occurred. Please try again.');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    // Helper function to get the first name from a full name string
+    const getFirstName = (fullName) => {
+      return fullName.split(' ')[0];
+    };
+
+    // Helper function to get the correct Tailwind color class based on shipment status
+    const getStatusColor = (status) => {
+      switch (status) {
+        case 'Failed':
+          return 'text-red-400';
+        case 'Delivered':
+          return 'text-green-400';
+        case 'In Transit':
+          return 'text-yellow-400';
+        case 'Warehouse':
+        default:
+          return 'text-white';
+      }
+    };
+
+    return (
+      <div className="space-y-8">
+        <h2 className="text-3xl font-bold text-gray-200 text-center">Customer Tracking</h2>
+        
+        {/* Form for tracking number input */}
+        <form onSubmit={handleTrackShipment} className="bg-gray-700 p-6 rounded-xl shadow-inner border border-gray-600">
+          <div className="flex flex-col md:flex-row gap-4">
+            <input
+              type="text"
+              value={trackingNumber}
+              onChange={(e) => setTrackingNumber(e.target.value)}
+              placeholder="Enter your tracking number"
+              className="flex-1 p-3 border border-gray-600 bg-gray-800 text-gray-200 rounded-lg focus:ring-purple-500 focus:border-purple-500"
+              required
+            />
+            <button
+              type="submit"
+              className="bg-purple-600 text-white font-bold py-3 px-6 rounded-lg hover:bg-purple-700 transition-colors duration-300 transform hover:scale-105 disabled:opacity-50"
+              disabled={loading}
+            >
+              {loading ? 'Tracking...' : 'Track'}
+            </button>
+          </div>
+          {message && <p className="mt-4 text-center text-red-400">{message}</p>}
+        </form>
+
+        {/* Display shipment details if a shipment is found */}
+        {shipmentDetails && (
+          <div className="bg-gray-700 p-6 rounded-xl shadow-lg border border-gray-600 space-y-4">
+            <h3 className="text-xl font-semibold text-gray-200">Hello, <span className="text-purple-400">{getFirstName(shipmentDetails.customer_name)}</span>!</h3>
+            <p className="text-gray-300"><strong>Tracking Number:</strong> <span className="text-purple-400">{shipmentDetails.tracking_number}</span></p>
+            <p className="text-gray-300">
+                <strong>Status:</strong> 
+                <span className={`font-bold ${getStatusColor(shipmentDetails.status)}`}>
+                    {shipmentDetails.status}
+                </span>
+            </p>
+            <p className="text-gray-300"><strong>Status Update:</strong> {shipmentDetails.description}</p>
+            <p className="text-gray-300"><strong>Shipping From:</strong> {shipmentDetails.location}</p>
+            <p className="text-gray-300"><strong>Shipping Type:</strong> {shipmentDetails.shipping_type}</p>
+            <p className="text-gray-300"><strong>Shakers:</strong> {shipmentDetails.shakers}</p>
+            <p className="text-sm text-gray-500">Last Updated: {new Date(shipmentDetails.created_at).toLocaleString()}</p>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  // Render the entire App component into the root div
+  const root = ReactDOM.createRoot(document.getElementById('root'));
+  root.render(
+    <React.StrictMode>
+      <App />
+    </React.StrictMode>
+  );
+</script>
+
+</body>
+</html>
